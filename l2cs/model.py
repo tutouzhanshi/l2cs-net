@@ -5,59 +5,11 @@ import math
 import torch.nn.functional as F
 
 
-class ChannelAttention(nn.Module):
-    """Channel attention from CBAM."""
-    def __init__(self, channels, reduction=16):
-        super(ChannelAttention, self).__init__()
-        self.avg_pool = nn.AdaptiveAvgPool2d(1)
-        self.max_pool = nn.AdaptiveMaxPool2d(1)
-        self.fc = nn.Sequential(
-            nn.Conv2d(channels, channels // reduction, 1, bias=False),
-            nn.ReLU(inplace=True),
-            nn.Conv2d(channels // reduction, channels, 1, bias=False)
-        )
-        self.sigmoid = nn.Sigmoid()
-
-    def forward(self, x):
-        avg_out = self.fc(self.avg_pool(x))
-        max_out = self.fc(self.max_pool(x))
-        return self.sigmoid(avg_out + max_out)
-
-
-class SpatialAttention(nn.Module):
-    """Spatial attention from CBAM."""
-    def __init__(self, kernel_size=7):
-        super(SpatialAttention, self).__init__()
-        self.conv = nn.Conv2d(2, 1, kernel_size, padding=kernel_size // 2, bias=False)
-        self.sigmoid = nn.Sigmoid()
-
-    def forward(self, x):
-        avg_out = torch.mean(x, dim=1, keepdim=True)
-        max_out, _ = torch.max(x, dim=1, keepdim=True)
-        x = torch.cat([avg_out, max_out], dim=1)
-        return self.sigmoid(self.conv(x))
-
-
-class CBAM(nn.Module):
-    """Convolutional Block Attention Module (Woo et al., ECCV 2018)."""
-    def __init__(self, channels, reduction=16, kernel_size=7):
-        super(CBAM, self).__init__()
-        self.channel_attention = ChannelAttention(channels, reduction)
-        self.spatial_attention = SpatialAttention(kernel_size)
-
-    def forward(self, x):
-        x = x * self.channel_attention(x)
-        x = x * self.spatial_attention(x)
-        return x
-
-
 class L2CS(nn.Module):
-    def __init__(self, block, layers, num_bins, use_cbam=False, cbam_reduction=16):
+    def __init__(self, block, layers, num_bins):
         self.inplanes = 64
         super(L2CS, self).__init__()
-        self.use_cbam = use_cbam
-        self.cbam_reduction = cbam_reduction
-        self.conv1 = nn.Conv2d(3, 64, kernel_size=7, stride=2, padding=3, bias=False)
+        self.conv1 = nn.Conv2d(3, 64, kernel_size=7, stride=2, padding=3,bias=False)
         self.bn1 = nn.BatchNorm2d(64)
         self.relu = nn.ReLU(inplace=True)
         self.maxpool = nn.MaxPool2d(kernel_size=3, stride=2, padding=1)
@@ -70,7 +22,7 @@ class L2CS(nn.Module):
         self.fc_yaw_gaze = nn.Linear(512 * block.expansion, num_bins)
         self.fc_pitch_gaze = nn.Linear(512 * block.expansion, num_bins)
 
-        # Vestigial layer from previous experiments
+       # Vestigial layer from previous experiments
         self.fc_finetune = nn.Linear(512 * block.expansion + 3, 3)
 
         for m in self.modules():
@@ -92,13 +44,9 @@ class L2CS(nn.Module):
 
         layers = []
         layers.append(block(self.inplanes, planes, stride, downsample))
-        if self.use_cbam:
-            layers.append(CBAM(planes * block.expansion, self.cbam_reduction))
         self.inplanes = planes * block.expansion
         for i in range(1, blocks):
             layers.append(block(self.inplanes, planes))
-            if self.use_cbam:
-                layers.append(CBAM(planes * block.expansion, self.cbam_reduction))
 
         return nn.Sequential(*layers)
 
@@ -115,11 +63,10 @@ class L2CS(nn.Module):
         x = self.avgpool(x)
         x = x.view(x.size(0), -1)
 
-        
+
         # gaze
         pre_yaw_gaze =  self.fc_yaw_gaze(x)
         pre_pitch_gaze = self.fc_pitch_gaze(x)
         return pre_yaw_gaze, pre_pitch_gaze
-
 
 

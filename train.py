@@ -62,14 +62,7 @@ def parse_args():
         '--lr', dest='lr', help='Base learning rate.',
         default=0.00001, type=float)
     # ---------------------------------------------------------------------------------------------------------------------
-    # CBAM attention
-    parser.add_argument(
-        '--use_cbam', dest='use_cbam', help='Use CBAM attention after each residual block.',
-        default=False, action='store_true')
-    parser.add_argument(
-        '--cbam_reduction', dest='cbam_reduction', help='CBAM channel attention reduction ratio.',
-        default=16, type=int)
-    # ---------------------------------------------------------------------------------------------------------------------
+    # Important args ------------------------------------------------------------------------------------------------------
     # Important args ------------------------------------------------------------------------------------------------------
     args = parser.parse_args()
     return args
@@ -110,24 +103,24 @@ def load_filtered_state_dict(model, snapshot):
     model.load_state_dict(model_dict)
 
 
-def getArch_weights(arch, bins, use_cbam=False, cbam_reduction=16):
+def getArch_weights(arch, bins):
     if arch == 'ResNet18':
-        model = L2CS(torchvision.models.resnet.BasicBlock, [2, 2, 2, 2], bins, use_cbam, cbam_reduction)
+        model = L2CS(torchvision.models.resnet.BasicBlock, [2, 2, 2, 2], bins)
         pre_url = 'https://download.pytorch.org/models/resnet18-5c106cde.pth'
     elif arch == 'ResNet34':
-        model = L2CS(torchvision.models.resnet.BasicBlock, [3, 4, 6, 3], bins, use_cbam, cbam_reduction)
+        model = L2CS(torchvision.models.resnet.BasicBlock, [3, 4, 6, 3], bins)
         pre_url = 'https://download.pytorch.org/models/resnet34-333f7ec4.pth'
     elif arch == 'ResNet101':
-        model = L2CS(torchvision.models.resnet.Bottleneck, [3, 4, 23, 3], bins, use_cbam, cbam_reduction)
+        model = L2CS(torchvision.models.resnet.Bottleneck, [3, 4, 23, 3], bins)
         pre_url = 'https://download.pytorch.org/models/resnet101-5d3b4d8f.pth'
     elif arch == 'ResNet152':
-        model = L2CS(torchvision.models.resnet.Bottleneck, [3, 8, 36, 3], bins, use_cbam, cbam_reduction)
+        model = L2CS(torchvision.models.resnet.Bottleneck,[3, 8, 36, 3], bins)
         pre_url = 'https://download.pytorch.org/models/resnet152-b121ed2d.pth'
     else:
         if arch != 'ResNet50':
             print('Invalid value for architecture is passed! '
                   'The default value of ResNet50 will be used instead!')
-        model = L2CS(torchvision.models.resnet.Bottleneck, [3, 4, 6, 3], bins, use_cbam, cbam_reduction)
+        model = L2CS(torchvision.models.resnet.Bottleneck, [3, 4, 6, 3], bins)
         pre_url = 'https://download.pytorch.org/models/resnet50-19c8e357.pth'
 
     return model, pre_url
@@ -155,7 +148,7 @@ if __name__ == '__main__':
     
     
     if data_set=="gaze360":
-        model, pre_url = getArch_weights(args.arch, 90, args.use_cbam, args.cbam_reduction)
+        model, pre_url = getArch_weights(args.arch, 90)
         if args.snapshot == '':
             load_filtered_state_dict(model, model_zoo.load_url(pre_url))
         else:
@@ -275,7 +268,7 @@ if __name__ == '__main__':
         folder.sort()
         testlabelpathombined = [os.path.join(args.gazeMpiilabel_dir, j) for j in folder]
         for fold in range(15):
-            model, pre_url = getArch_weights(args.arch, 28, args.use_cbam, args.cbam_reduction)
+            model, pre_url = getArch_weights(args.arch, 28)
             load_filtered_state_dict(model, model_zoo.load_url(pre_url))
             model = nn.DataParallel(model)
             model.to(gpu)

@@ -20,9 +20,7 @@ class Pipeline:
         arch: str,
         device: str = 'cpu',
         include_detector:bool = True,
-        confidence_threshold:float = 0.5,
-        use_cbam:bool = False,
-        cbam_reduction:int = 16
+        confidence_threshold:float = 0.5
         ):
 
         # Save input parameters
@@ -32,7 +30,7 @@ class Pipeline:
         self.confidence_threshold = confidence_threshold
 
         # Create L2CS model
-        self.model = getArch(arch, 90, use_cbam, cbam_reduction)
+        self.model = getArch(arch, 90)
         self.model.load_state_dict(torch.load(self.weights, map_location=device))
         self.model.to(self.device)
         self.model.eval()
